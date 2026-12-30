@@ -48,6 +48,7 @@ protected:
 
 class ReaderScreen : public Screen {
 public:
+    int wpm = 300;
     WordDisplay* word = new WordDisplay;
     QLabel* hud = label("setat 300   -   carte 0   -   ochi 0   =   300 WPM");
     QLabel* position = label("0 / 1");
