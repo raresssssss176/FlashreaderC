@@ -1,5 +1,5 @@
 #pragma once
-#include <QWidget>
+#include <QtWidgets>
 #include <functional>
 
 #ifdef __linux__
@@ -8,36 +8,37 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 #endif
-//PINI JIGANCTICI
-constexpr int PIN_CLK=25, PIN_DT=8, PIN_SW=7;
-constexpr int HOLD_MS=1200;
-constexpr int DEBAUNCE_MS=10;
 
+// BCM numbers:        physical pin 22, 24, 26
+constexpr int PIN_CLK = 25, PIN_DT = 8, PIN_SW = 7;
+constexpr int HOLD_MS = 1200;
+constexpr int DEBOUNCE_MS = 10;
+
+// Reads the encoder and calls your functions. On Windows it does nothing,
+// so keep using the keyboard there.
 class Navigation {
 public:
     Navigation(std::function<void(int)> turn,
-                std::function<void(int)> select,
-                std::function<void(int)> hold
-        )
-            :OnTurn(turn), OnSelect(select), OnHold(hold){
+               std::function<void()> select,
+               std::function<void()> back)
+        : onTurn(turn), onSelect(select), onBack(back) {
 #ifdef __linux__
-        const int chip=open("/dev/gpiochip0", O_RDONLY);
+        const int chip = open("/dev/gpiochip0", O_RDONLY);
         gpio_v2_line_request req{};
-        req.offset[0]=PIN_CLK;
-        req.offset[1]=PIN_DT;
-        req.offset[2]=PIN_SW;
-        req.num_lines=3;
-        req.config.flags= GPIO_V2_LINE_FLAG_INPUT | GPIO_V2_LINE_FLAG_BIAS_PULL_UP;
-        if (chip=>0 && ioctl(chip, GPIO_V2_GET_LINE_IOCTL, &req)==0)
-            lines=req.fd;
-        if (chip=>0)
-            close(chip);
-        if (lines<0)
-            qWarning("Nu se vede nici un encoder, vezi daca n ai pini folositi in alta parte");
-        return;
-    }
-    int clk,dt,sw;
-    if (read(clk, dt, sw)) state = (clk << 1) | dt;
+        req.offsets[0] = PIN_CLK;
+        req.offsets[1] = PIN_DT;
+        req.offsets[2] = PIN_SW;
+        req.num_lines = 3;
+        req.config.flags = GPIO_V2_LINE_FLAG_INPUT | GPIO_V2_LINE_FLAG_BIAS_PULL_UP;
+        if (chip >= 0 && ioctl(chip, GPIO_V2_GET_LINE_IOCTL, &req) == 0)
+            lines = req.fd;
+        if (chip >= 0) close(chip);
+        if (lines < 0) {
+            qWarning("Encoder not available (are the pins used by another program?)");
+            return;
+        }
+        int clk, dt, sw;
+        if (read(clk, dt, sw)) state = (clk << 1) | dt;
         QObject::connect(&poll, &QTimer::timeout, [this] { sample(); });
         poll.setTimerType(Qt::PreciseTimer);
         poll.start(1);
